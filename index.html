@@ -1,0 +1,311 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#f5f6f8">
+<title>文本音游</title>
+<style>
+:root{color-scheme:light;--bg:#f5f6f8;--paper:#fff;--ink:#222834;--muted:#737d8c;--line:#e3e7ed;--perfect:#b68b18;--good:#2672cf;--miss:#929aa5;--ease:cubic-bezier(.2,.75,.25,1)}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;min-height:100dvh;display:grid;place-items:center;padding:24px max(16px,env(safe-area-inset-right)) max(24px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left));background:var(--bg);color:var(--ink);font-family:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI","Microsoft YaHei",sans-serif;font-variant-numeric:tabular-nums;-webkit-tap-highlight-color:transparent}
+main{width:min(100%,480px);user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+h1{font-size:clamp(36px,7vw,54px);font-weight:760;letter-spacing:-.04em;line-height:1.12;margin:0 0 22px}
+.panel{background:var(--paper);border:1px solid var(--line);border-radius:22px;padding:clamp(16px,4vw,32px);box-shadow:0 12px 40px #263b5e09}
+.timer{display:flex;justify-content:center;align-items:center;font-size:clamp(39px,10vw,56px);line-height:1.12;font-weight:750;letter-spacing:-.045em;height:80px;white-space:nowrap;margin:0 0 15px}
+.clock-value{position:relative}
+.clock-sign{position:absolute;right:100%;padding-right:2px}
+.stage{position:relative;height:clamp(240px,43dvh,340px);isolation:isolate;overflow:hidden}
+.view{position:absolute;inset:0;transition:opacity .26s var(--ease);opacity:0;visibility:hidden;pointer-events:none}
+.view.visible{opacity:1;visibility:visible}
+.view.dimmed{opacity:.12}
+.text-view{display:grid;grid-template-rows:repeat(9,minmax(0,1fr))}
+.data-row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));align-items:center;text-align:center;font-size:clamp(16px,4.4vw,21px);font-weight:500;white-space:nowrap;transition:color .12s}
+.data-row.head{color:var(--muted);font-size:13px;font-weight:650;border-bottom:1px solid var(--line)}
+.data-row[data-judgement=perfect]{color:var(--perfect)}
+.data-row[data-judgement=good]{color:var(--good)}
+.data-row[data-judgement=miss]{color:var(--miss)}
+.fall-view{overflow:hidden;border:1px solid var(--line);border-radius:10px;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));--line-y:85%}
+.lane{position:relative;background:#fafbfd;border-right:1px solid #e3e7ed;overflow:hidden}
+.lane:nth-child(even){background:#f3f5f8}
+.lane:last-of-type{border-right:0}
+.judge-line{position:absolute;top:var(--line-y);left:0;right:0;height:2px;background:var(--ink);transform:translateY(-50%);z-index:3;opacity:.85}
+.note{position:absolute;left:50%;width:calc(100% - 12px);height:12px;border-radius:3px;transform:translate(-50%,-50%);background:#586475;z-index:2;visibility:hidden}
+.note.on{visibility:visible}
+.lane-flash{position:absolute;left:0;right:0;bottom:15%;height:32%;opacity:0;background:linear-gradient(to top,currentColor,transparent);pointer-events:none}
+.lane-flash.play{animation:flash .25s ease-out both}
+.judge-label{position:absolute;top:62%;left:0;right:0;text-align:center;z-index:4;font-size:clamp(10px,2.9vw,13px);font-weight:750;opacity:0;white-space:nowrap;pointer-events:none}
+.judge-label.play{animation:label .25s ease-out both}
+[data-judgement=perfect]{--jc:var(--perfect)}
+[data-judgement=good]{--jc:var(--good)}
+[data-judgement=miss]{--jc:var(--miss)}
+.lane-flash,.judge-label{color:var(--jc,var(--muted))}
+@keyframes flash{0%{opacity:.32}100%{opacity:0}}
+@keyframes label{0%{opacity:1;transform:translateY(4px)}65%{opacity:1}100%{opacity:0;transform:translateY(-8px)}}
+.result{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;gap:12px;z-index:5;text-align:center;opacity:0;visibility:hidden;transform:translateY(8px);transition:opacity .32s var(--ease),transform .32s var(--ease);pointer-events:none}
+.result.visible{opacity:1;visibility:visible;transform:none}
+.result-caption{font-size:14px;color:var(--muted);font-weight:650}
+.big-score{font-size:clamp(52px,13vw,72px);font-weight:760;letter-spacing:-.055em;line-height:1.1}
+.big-score small,.compare-score small{font-size:.5em;letter-spacing:-.02em}
+.comparison{display:grid;grid-template-columns:1fr 1fr;gap:clamp(14px,5vw,32px);width:100%;padding:12px 0}
+.compare-item{min-width:0;display:grid;gap:9px;justify-items:center}
+.compare-score{font-weight:750;font-size:clamp(26px,7.4vw,41px);letter-spacing:-.045em;line-height:1.1;white-space:nowrap}
+.bar{width:100%;height:6px;border-radius:8px;background:#e9edf2;overflow:hidden}
+.bar span{display:block;height:100%;width:0;border-radius:8px;background:#8b95a4;transition:width .4s var(--ease)}
+.compare-item:last-child .bar span{background:var(--good)}
+.difference{margin-top:4px;color:var(--muted);font-size:13px}
+.difference strong{display:block;color:var(--ink);font-weight:700;font-size:22px;margin-top:3px}
+.interrupt{max-width:270px;line-height:1.7;font-size:14px;color:var(--muted)}
+.controls{position:relative;margin-top:20px;height:60px}
+.action,.keys{position:absolute;inset:0;transition:opacity .2s var(--ease),transform .2s var(--ease);opacity:0;visibility:hidden;pointer-events:none;transform:translateY(4px)}
+.action.visible,.keys.visible{opacity:1;visibility:visible;pointer-events:auto;transform:none}
+button{font:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent}
+button:focus-visible{outline:3px solid #759df2;outline-offset:3px}
+.action{width:100%;border:1px solid var(--ink);border-radius:11px;background:var(--ink);color:#fff;font-size:15px;font-weight:650;touch-action:manipulation}
+@media(hover:hover){.action:hover{background:#3b4556}}
+.action:active{transform:scale(.98)}
+.keys{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0;touch-action:none}
+.key{margin:0 4px;border:1px solid #dce2ea;background:#fafbfd;border-radius:10px;color:var(--ink);font-size:28px;font-weight:650;touch-action:none;transition:background .08s,border-color .08s,transform .08s}
+.key:first-child{margin-left:0;margin-right:8px}
+.key:last-child{margin-left:8px;margin-right:0}
+.key.pressed{background:#e5eaf0;border-color:#9ca7b7;transform:scale(.95)}
+.keys:not(.visible) .key{pointer-events:none}
+[hidden]{display:none!important}
+@media(max-width:550px){body{padding-top:20px}h1{margin-bottom:16px}.panel{border-radius:17px}.timer{height:64px;margin-bottom:10px}.controls{margin-top:16px;height:58px}}
+@media(max-height:620px){body{padding-top:12px;padding-bottom:12px}h1{font-size:32px;margin-bottom:10px}.panel{padding:14px}.timer{height:52px;font-size:40px;margin-bottom:8px}.stage{height:clamp(225px,43dvh,275px)}.controls{margin-top:10px;height:54px}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important}.lane-flash.play,.judge-label.play{animation:none;opacity:1}}
+</style>
+</head>
+<body>
+<main>
+<h1>文本音游</h1>
+<section class="panel" aria-label="游戏区域">
+  <div class="timer" aria-label="游戏计时器"><span class="clock-value"><span class="clock-sign" id="clockSign"></span><span id="clock">00:00.00</span></span></div>
+  <div class="stage" id="stage">
+    <div id="textView" class="view text-view visible" role="table" aria-label="音符数据">
+      <div class="data-row head" role="row"><span role="columnheader">时间</span><span role="columnheader">空间</span><span role="columnheader">种类</span></div>
+    </div>
+    <div id="fallView" class="view fall-view" aria-hidden="true"></div>
+    <div id="result" class="result" role="status" aria-live="polite" aria-atomic="true"></div>
+  </div>
+  <div class="controls">
+    <button id="action" class="action visible" type="button">开始文本式体验</button>
+    <div class="keys" id="keys" role="group" aria-label="输入按键" aria-hidden="true"></div>
+  </div>
+</section>
+</main>
+<script>
+"use strict";
+const CHART=Object.freeze([{"time":0,"lane":0,"type":"tap"},{"time":200,"lane":1,"type":"tap"},{"time":400,"lane":2,"type":"tap"},{"time":600,"lane":1,"type":"tap"},{"time":800,"lane":0,"type":"tap"},{"time":1000,"lane":3,"type":"tap"},{"time":1200,"lane":1,"type":"tap"},{"time":1400,"lane":2,"type":"tap"}].map(Object.freeze));
+const KEY_NAMES=["D","F","J","K"];
+const KEY_CODES=["KeyD","KeyF","KeyJ","KeyK"];
+const PREP=3000, FALL=1000, END=1550, SETTLE=400;
+function createEngine(chart) {
+  const weights={perfect:1,good:0.5,miss:0};
+  const notes=chart.map((n,id)=>({...n,id,judgement:null,delta:null}));
+  function judge(note,result,delta,at){
+    if(note.judgement!==null)return null;
+    note.judgement=result;note.delta=delta;note.judgedAt=at;
+    return note;
+  }
+  function advance(t){
+    return notes.filter(n=>n.judgement===null&&t>n.time+150).map(n=>judge(n,"miss",null,n.time+150));
+  }
+  function input(lane,t){
+    const expired=advance(t);
+    let best=null, distance=Infinity;
+    for(const n of notes){
+      const d=Math.abs(t-n.time);
+      if(n.lane===lane&&n.judgement===null&&d<=150&&d<distance){best=n;distance=d;}
+    }
+    const hit=best?judge(best,distance<=60?"perfect":distance<=120?"good":"miss",t-best.time,t):null;
+    return {expired,hit};
+  }
+  function result(){
+    const count={perfect:0,good:0,miss:0};
+    for(const n of notes)if(n.judgement!==null)count[n.judgement]++;
+    return {...count,accuracy:notes.reduce((s,n)=>s+(weights[n.judgement]||0),0)/notes.length*100};
+  }
+  return {notes,advance,input,result};
+}
+const $=id=>document.getElementById(id);
+const textView=$("textView"),fallView=$("fallView"),resultView=$("result"),action=$("action"),keys=$("keys");
+const rows=[],lanes=[],noteEls=[],keyEls=[];
+const held=new Set(),pointers=new Map(),effects=[0,0,0,0];
+let phase="intro",mode="text",engine=null,startAt=0,raf=0,generation=0,textScore=null,fallScore=null;
+for(const n of CHART){
+  const row=document.createElement("div");
+  row.className="data-row";row.setAttribute("role","row");
+  for(const str of [(n.time/1000).toFixed(1)+"秒",KEY_NAMES[n.lane]+" 轨道","点击"]){
+    const cell=document.createElement("span");cell.setAttribute("role","cell");cell.textContent=str;row.append(cell);
+  }
+  textView.append(row);rows.push(row);
+}
+for(let i=0;i<4;i++){
+  const lane=document.createElement("div");lane.className="lane";
+  const flash=document.createElement("div");flash.className="lane-flash";
+  const label=document.createElement("div");label.className="judge-label";
+  lane.append(flash,label);fallView.append(lane);lanes.push({lane,flash,label});
+  const key=document.createElement("button");key.type="button";key.className="key";key.textContent=KEY_NAMES[i];key.setAttribute("aria-label",KEY_NAMES[i]+" 轨道");
+  key.tabIndex=-1;keys.append(key);keyEls.push(key);
+  key.addEventListener("pointerdown",ev=>{
+    if(phase!=="playing"||ev.button!==0&&ev.pointerType==="mouse")return;
+    ev.preventDefault();
+    if(pointers.has(ev.pointerId))return;
+    pointers.set(ev.pointerId,i);try{key.setPointerCapture(ev.pointerId)}catch{}
+    updateKeys();handleInput(i,eventTime(ev));
+  });
+  const release=ev=>{pointers.delete(ev.pointerId);updateKeys()};
+  key.addEventListener("pointerup",release);
+  key.addEventListener("pointercancel",release);
+  key.addEventListener("lostpointercapture",release);
+  key.addEventListener("click",ev=>{if(ev.detail===0&&phase==="playing")handleInput(i,eventTime(ev))});
+}
+for(const n of CHART){
+  const el=document.createElement("div");el.className="note";lanes[n.lane].lane.append(el);noteEls.push(el);
+}
+const line=document.createElement("div");line.className="judge-line";fallView.append(line);
+function eventTime(ev){
+  const now=performance.now(),ts=ev.timeStamp;
+  return Number.isFinite(ts)&&ts>=0&&ts<=now+2&&now-ts<1000?Math.min(ts,now):now;
+}
+function updateKeys(){
+  for(let i=0;i<4;i++)keyEls[i].classList.toggle("pressed",held.has(i)||Array.from(pointers.values()).includes(i));
+}
+function clearKeys(){held.clear();pointers.clear();updateKeys()}
+window.addEventListener("keydown",ev=>{
+  const i=KEY_CODES.indexOf(ev.code);
+  if(i<0||phase!=="playing")return;
+  ev.preventDefault();
+  if(ev.repeat||held.has(i))return;
+  held.add(i);updateKeys();handleInput(i,eventTime(ev));
+});
+window.addEventListener("keyup",ev=>{const i=KEY_CODES.indexOf(ev.code);if(i>=0){held.delete(i);updateKeys()}});
+window.addEventListener("contextmenu",ev=>{if(ev.target.closest("main"))ev.preventDefault()});
+function formatClock(ms){
+  const v=Math.floor(Math.abs(ms)/10),min=Math.floor(v/6000),sec=Math.floor(v/100)%60,cs=v%100;
+  return [String(min).padStart(2,"0"),String(sec).padStart(2,"0")].join(":")+"."+String(cs).padStart(2,"0");
+}
+function showClock(ms){
+  $("clockSign").textContent=ms<0?"−":"";
+  const str=formatClock(ms);
+  if($("clock").textContent!==str)$("clock").textContent=str;
+}
+function showViews(which,dim=false){
+  for(const [name,el] of [["text",textView],["fall",fallView]]){
+    el.classList.toggle("visible",which===name);
+    el.classList.toggle("dimmed",which===name&&dim);
+    el.setAttribute("aria-hidden",String(which!==name||dim));
+  }
+}
+function showControls(playing,label=""){
+  action.classList.toggle("visible",!playing);action.disabled=playing;action.tabIndex=playing?-1:0;
+  if(label)action.textContent=label;
+  keys.classList.toggle("visible",playing);keys.setAttribute("aria-hidden",String(!playing));
+  for(const k of keyEls)k.tabIndex=playing?0:-1;
+}
+function resetVisual(){
+  rows.forEach(r=>delete r.dataset.judgement);
+  noteEls.forEach(n=>n.classList.remove("on"));
+  for(let i=0;i<4;i++){
+    effects[i]=0;
+    const {flash,label}=lanes[i];flash.classList.remove("play");label.classList.remove("play");label.textContent="";
+  }
+  resultView.classList.remove("visible");resultView.replaceChildren();clearKeys();
+}
+function cancelLoop(){generation++;cancelAnimationFrame(raf);raf=0}
+function start(next){
+  cancelLoop();resetVisual();mode=next;phase="playing";engine=createEngine(CHART);
+  showViews(next);showControls(true);action.blur();showClock(-PREP);
+  startAt=performance.now()+PREP;
+  const ticket=generation;
+  raf=requestAnimationFrame(()=>tick(ticket));
+}
+function renderNotes(t){
+  if(mode!=="fall")return;
+  engine.notes.forEach((n,i)=>{
+    const dt=n.time-t,el=noteEls[i],on=n.judgement===null&&dt<=FALL&&dt>=-150;
+    el.classList.toggle("on",on);
+    if(on)el.style.top=(85*(1-dt/FALL))+"%";
+  });
+}
+function feedback(n){
+  if(!n)return;
+  if(mode==="text"){rows[n.id].dataset.judgement=n.judgement;return}
+  noteEls[n.id].classList.remove("on");
+  const {flash,label}=lanes[n.lane];
+  flash.dataset.judgement=n.judgement;label.dataset.judgement=n.judgement;label.textContent=n.judgement.toUpperCase();
+  flash.classList.remove("play");label.classList.remove("play");
+  void label.offsetWidth;
+  flash.classList.add("play");label.classList.add("play");
+  effects[n.lane]=performance.now()+250;
+}
+function handleInput(lane,at){
+  if(phase!=="playing")return;
+  const t=at-startAt;
+  if(t>END||t< -PREP)return;
+  const {expired,hit}=engine.input(lane,t);
+  expired.forEach(feedback);feedback(hit);
+}
+function tick(ticket){
+  if(ticket!==generation||phase!=="playing")return;
+  const now=performance.now(),t=now-startAt;
+  showClock(Math.min(t,END));
+  engine.advance(t).forEach(feedback);renderNotes(t);
+  if(mode==="fall")for(let i=0;i<4;i++)if(effects[i]&&now>=effects[i]){
+    lanes[i].flash.classList.remove("play");lanes[i].label.classList.remove("play");effects[i]=0;
+  }
+  if(t>=END+SETTLE){finish();return}
+  raf=requestAnimationFrame(()=>tick(ticket));
+}
+function el(tag,cls,text){const n=document.createElement(tag);if(cls)n.className=cls;if(text!==undefined)n.textContent=text;return n}
+function scoreEl(value,cls){
+  const n=el("div",cls,value.toFixed(2));n.append(el("small","","%"));return n;
+}
+function finish(){
+  cancelLoop();clearKeys();
+  engine.advance(END+1).forEach(feedback);
+  const score=engine.result().accuracy;
+  showClock(END);showViews(mode,true);
+  resultView.replaceChildren();
+  if(mode==="text"){
+    textScore=score;phase="textResult";
+    resultView.append(el("div","result-caption","文本式准度"),scoreEl(textScore,"big-score"));
+    showControls(false,"开始下落式体验");
+  }else{
+    fallScore=score;phase="final";
+    resultView.append(el("div","result-caption","体验完成"));
+    const cmp=el("div","comparison");
+    for(const [label,value] of [["文本式",textScore],["下落式",fallScore]]){
+      const item=el("div","compare-item"),bar=el("div","bar"),fill=el("span");
+      fill.style.width=value+"%";bar.append(fill);item.append(el("div","result-caption",label),scoreEl(value,"compare-score"),bar);cmp.append(item);
+    }
+    const diff=fallScore-textScore,delta=el("div","difference","准度差值（百分点）");
+    delta.append(el("strong","", (diff>0?"+":"")+diff.toFixed(2)));
+    resultView.append(cmp,delta);showControls(false,"重新体验");
+  }
+  resultView.classList.add("visible");
+}
+function intro(){
+  cancelLoop();phase="intro";mode="text";engine=null;textScore=null;fallScore=null;
+  resetVisual();showClock(0);showViews("text");showControls(false,"开始文本式体验");
+}
+function interrupt(){
+  clearKeys();
+  if(phase!=="playing")return;
+  cancelLoop();phase="interrupted";showViews(mode,true);
+  resultView.replaceChildren(el("div","result-caption","体验已中断"),el("div","interrupt","页面失去焦点，请重新开始当前体验。"));
+  resultView.classList.add("visible");showControls(false,"重新开始当前体验");
+}
+window.addEventListener("blur",interrupt);
+document.addEventListener("visibilitychange",()=>{if(document.hidden)interrupt()});
+action.addEventListener("click",()=>{
+  if(phase==="intro")start("text");
+  else if(phase==="textResult")start("fall");
+  else if(phase==="final")intro();
+  else if(phase==="interrupted")start(mode);
+});
+intro();
+</script>
+</body>
+</html>
