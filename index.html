@@ -75,11 +75,16 @@ button:focus-visible{outline:3px solid #759df2;outline-offset:3px}
 @media(max-width:350px){.judge-label{font-size:11px}.data-row{font-size:16px}.data-row.head{font-size:15px}}
 body.playing,body.playing main{touch-action:none}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important}.lane-flash.play,.judge-label.play{animation:none;opacity:1}}
+.header{margin-bottom:22px}
+.header h1{margin:0}
+.rules{margin:13px 0 0;color:var(--muted);font-size:14px;line-height:1.8;max-width:550px}
+@media(max-width:550px){.header{margin-bottom:16px}.rules{font-size:12px}}
+@media(max-height:720px){.header{margin-bottom:10px}.rules{margin-top:8px}}
 </style>
 </head>
 <body>
 <main>
-<h1>文本音游</h1>
+<header class="header"><h1>文本音游</h1><p class="rules">所有音符都在游戏开始时以文本形式给出。</p></header>
 <section class="panel" aria-label="游戏区域">
   <div class="timer" aria-label="游戏计时器"><span class="clock-value"><span class="clock-sign" id="clockSign"></span><span id="clock">00:00.00</span></span></div>
   <div class="stage" id="stage">
