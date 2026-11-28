@@ -101,45 +101,15 @@ const FIRST_CHART=Object.freeze([{"time":0,"lane":0,"type":"tap"},{"time":400,"l
 const KEY_NAMES=["D","F","J","K"];
 const KEY_CODES=["KeyD","KeyF","KeyJ","KeyK"];
 const PREP=3000, FALL=1000, END=FIRST_CHART[FIRST_CHART.length-1].time+150, SETTLE=400;
-// Preserve the number of notes on each lane and prohibit consecutive same-lane notes.
-const firstSequence=FIRST_CHART.map(n=>n.lane);
-const firstSignature=firstSequence.join("");
-function buildSequences(){
-  const counts=[0,0,0,0],out=[];
-  for(const lane of firstSequence)counts[lane]++;
-  function visit(seq){
-    if(seq.length===firstSequence.length){
-      if(seq.join("")!==firstSignature)out.push(seq.slice());
-      return;
-    }
-    for(let lane=0;lane<4;lane++){
-      if(!counts[lane]||seq[seq.length-1]===lane)continue;
-      counts[lane]--;seq.push(lane);visit(seq);seq.pop();counts[lane]++;
-    }
-  }
-  visit([]);
-  return out;
-}
-const sequencePool=buildSequences();
-let unusedSequences=sequencePool.slice(),lastSignature=firstSignature;
-let currentChart=FIRST_CHART,currentSeed=null;
-function freshSeed(){
-  if(globalThis.crypto&&typeof globalThis.crypto.getRandomValues==="function"){
-    return globalThis.crypto.getRandomValues(new Uint32Array(1))[0];
-  }
-  return Math.floor(Math.random()*4294967296);
-}
+let currentChart=FIRST_CHART;
 function nextChart(){
-  if(!unusedSequences.length)unusedSequences=sequencePool.slice();
-  // On reshuffling, exclude the immediately preceding sequence.
-  const choices=unusedSequences.filter(seq=>seq.join("")!==lastSignature);
-  const limit=Math.floor(4294967296/choices.length)*choices.length;
-  let seed;
-  do{seed=freshSeed()}while(seed>=limit);
-  const selected=choices[seed%choices.length];
-  unusedSequences.splice(unusedSequences.indexOf(selected),1);
-  currentSeed=seed;lastSignature=selected.join("");
-  return Object.freeze(FIRST_CHART.map((n,i)=>Object.freeze({...n,lane:selected[i]})));
+  const random=new Uint32Array(FIRST_CHART.length);
+  if(globalThis.crypto&&typeof globalThis.crypto.getRandomValues==="function"){
+    globalThis.crypto.getRandomValues(random);
+  }else{
+    for(let i=0;i<random.length;i++)random[i]=Math.floor(Math.random()*4294967296);
+  }
+  return Object.freeze(FIRST_CHART.map((n,i)=>Object.freeze({...n,lane:random[i]%4})));
 }
 function createEngine(chart) {
   const weights={perfect:1,good:0.5,miss:0};
@@ -377,7 +347,7 @@ window.addEventListener("blur",interrupt);
 document.addEventListener("visibilitychange",()=>{if(document.hidden)interrupt()});
 function actionClick(){
   if(phase==="intro")start("text");
-  else if(phase==="textResult"){applyChart(nextChart());start("fall")}
+  else if(phase==="textResult")start("fall");
   else if(phase==="final"){applyChart(nextChart());intro()}
   else if(phase==="interrupted")start(mode);
 }
