@@ -97,10 +97,50 @@ body.playing,body.playing main{touch-action:none}
 </main>
 <script>
 "use strict";
-const CHART=Object.freeze([{"time":0,"lane":0,"type":"tap"},{"time":400,"lane":1,"type":"tap"},{"time":800,"lane":2,"type":"tap"},{"time":1200,"lane":1,"type":"tap"},{"time":1600,"lane":0,"type":"tap"},{"time":2000,"lane":3,"type":"tap"},{"time":2400,"lane":1,"type":"tap"},{"time":2800,"lane":2,"type":"tap"}].map(Object.freeze));
+const FIRST_CHART=Object.freeze([{"time":0,"lane":0,"type":"tap"},{"time":400,"lane":1,"type":"tap"},{"time":800,"lane":2,"type":"tap"},{"time":1200,"lane":1,"type":"tap"},{"time":1600,"lane":0,"type":"tap"},{"time":2000,"lane":3,"type":"tap"},{"time":2400,"lane":1,"type":"tap"},{"time":2800,"lane":2,"type":"tap"}].map(Object.freeze));
 const KEY_NAMES=["D","F","J","K"];
 const KEY_CODES=["KeyD","KeyF","KeyJ","KeyK"];
-const PREP=3000, FALL=1000, END=CHART[CHART.length-1].time+150, SETTLE=400;
+const PREP=3000, FALL=1000, END=FIRST_CHART[FIRST_CHART.length-1].time+150, SETTLE=400;
+// Preserve the number of notes on each lane and prohibit consecutive same-lane notes.
+const firstSequence=FIRST_CHART.map(n=>n.lane);
+const firstSignature=firstSequence.join("");
+function buildSequences(){
+  const counts=[0,0,0,0],out=[];
+  for(const lane of firstSequence)counts[lane]++;
+  function visit(seq){
+    if(seq.length===firstSequence.length){
+      if(seq.join("")!==firstSignature)out.push(seq.slice());
+      return;
+    }
+    for(let lane=0;lane<4;lane++){
+      if(!counts[lane]||seq[seq.length-1]===lane)continue;
+      counts[lane]--;seq.push(lane);visit(seq);seq.pop();counts[lane]++;
+    }
+  }
+  visit([]);
+  return out;
+}
+const sequencePool=buildSequences();
+let unusedSequences=sequencePool.slice(),lastSignature=firstSignature;
+let currentChart=FIRST_CHART,currentSeed=null;
+function freshSeed(){
+  if(globalThis.crypto&&typeof globalThis.crypto.getRandomValues==="function"){
+    return globalThis.crypto.getRandomValues(new Uint32Array(1))[0];
+  }
+  return Math.floor(Math.random()*4294967296);
+}
+function nextChart(){
+  if(!unusedSequences.length)unusedSequences=sequencePool.slice();
+  // On reshuffling, exclude the immediately preceding sequence.
+  const choices=unusedSequences.filter(seq=>seq.join("")!==lastSignature);
+  const limit=Math.floor(4294967296/choices.length)*choices.length;
+  let seed;
+  do{seed=freshSeed()}while(seed>=limit);
+  const selected=choices[seed%choices.length];
+  unusedSequences.splice(unusedSequences.indexOf(selected),1);
+  currentSeed=seed;lastSignature=selected.join("");
+  return Object.freeze(FIRST_CHART.map((n,i)=>Object.freeze({...n,lane:selected[i]})));
+}
 function createEngine(chart) {
   const weights={perfect:1,good:0.5,miss:0};
   const notes=chart.map((n,id)=>({...n,id,judgement:null,delta:null}));
@@ -134,7 +174,7 @@ const textView=$("textView"),fallView=$("fallView"),resultView=$("result"),actio
 const rows=[],lanes=[],noteEls=[],keyEls=[];
 const held=new Set(),pointers=new Map(),effects=[0,0,0,0];
 let phase="intro",mode="text",engine=null,startAt=0,raf=0,generation=0,textScore=null,fallScore=null;
-for(const n of CHART){
+for(const n of FIRST_CHART){
   const row=document.createElement("div");
   row.className="data-row";row.setAttribute("role","row");
   for(const str of [(n.time/1000).toFixed(1)+"秒",KEY_NAMES[n.lane]+"轨道","点击"]){
@@ -151,10 +191,17 @@ for(let i=0;i<4;i++){
   key.tabIndex=-1;keys.append(key);keyEls.push(key);
   key.addEventListener("click",ev=>{if(ev.detail===0&&phase==="playing")handleInput(i,eventTime(ev))});
 }
-for(const n of CHART){
+for(const n of FIRST_CHART){
   const el=document.createElement("div");el.className="note";lanes[n.lane].lane.append(el);noteEls.push(el);
 }
 const line=document.createElement("div");line.className="judge-line";fallView.append(line);
+function applyChart(chart){
+  currentChart=chart;
+  chart.forEach((n,i)=>{
+    rows[i].children[1].textContent=KEY_NAMES[n.lane]+"轨道";
+    lanes[n.lane].lane.append(noteEls[i]);
+  });
+}
 function eventTime(ev){
   const now=performance.now(),ts=ev.timeStamp;
   return Number.isFinite(ts)&&ts>=0&&ts<=now+2&&now-ts<1000?Math.min(ts,now):now;
@@ -241,7 +288,7 @@ function resetVisual(){
 }
 function cancelLoop(){generation++;cancelAnimationFrame(raf);raf=0}
 function start(next){
-  cancelLoop();resetVisual();mode=next;phase="playing";engine=createEngine(CHART);
+  cancelLoop();resetVisual();mode=next;phase="playing";engine=createEngine(currentChart);
   showViews(next);showControls(true);action.blur();showClock(-PREP);
   startAt=performance.now()+PREP;
   const ticket=generation;
@@ -330,8 +377,8 @@ window.addEventListener("blur",interrupt);
 document.addEventListener("visibilitychange",()=>{if(document.hidden)interrupt()});
 function actionClick(){
   if(phase==="intro")start("text");
-  else if(phase==="textResult")start("fall");
-  else if(phase==="final")intro();
+  else if(phase==="textResult"){applyChart(nextChart());start("fall")}
+  else if(phase==="final"){applyChart(nextChart());intro()}
   else if(phase==="interrupted")start(mode);
 }
 action.addEventListener("click",actionClick);
