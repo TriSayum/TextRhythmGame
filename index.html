@@ -28,7 +28,7 @@ h1{font-size:clamp(36px,7vw,54px);font-weight:760;letter-spacing:-.04em;line-hei
 .fall-view{overflow:hidden;border:1px solid var(--line);border-radius:10px;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));--line-y:85%}
 .lane{position:relative;background:#fafbfd;border-right:1px solid #e3e7ed;overflow:hidden}
 .lane:nth-child(even){background:#f3f5f8}
-.lane:last-of-type{border-right:0}
+.lane:nth-child(4){border-right:0}
 .judge-line{position:absolute;top:var(--line-y);left:0;right:0;height:2px;background:var(--ink);transform:translateY(-50%);z-index:3;opacity:.85}
 .note{position:absolute;left:50%;width:calc(100% - 12px);height:12px;border-radius:3px;transform:translate(-50%,-50%);background:#586475;z-index:2;visibility:hidden}
 .note.on{visibility:visible}
@@ -66,8 +66,6 @@ button:focus-visible{outline:3px solid #759df2;outline-offset:3px}
 .action:active{transform:scale(.98)}
 .keys{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0;touch-action:none}
 .key{margin:0 4px;border:1px solid #dce2ea;background:#fafbfd;border-radius:10px;color:var(--ink);font-size:28px;font-weight:650;touch-action:none;transition:background .08s,border-color .08s,transform .08s}
-.key:first-child{margin-left:0;margin-right:8px}
-.key:last-child{margin-left:8px;margin-right:0}
 .key.pressed{background:#e5eaf0;border-color:#9ca7b7;transform:scale(.95)}
 .keys:not(.visible) .key{pointer-events:none}
 [hidden]{display:none!important}
